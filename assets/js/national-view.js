@@ -4000,10 +4000,19 @@ var N = {
                          Math.floor(L.legend.length / 2) + 1)] || mid).c;
         swatch = '<i class="laychip" style="background:linear-gradient(135deg,' + c1 + ' 0%,' + c1 + ' 50%,' + c2 + ' 100%)"></i>';
       }
+      /* ★准确性提升 2026-12-14：卡片上直接标注真实数据源与空间分辨率/适用尺度，
+         让用户一眼知道这份数据的精度边界（不用翻 README）。 */
+      var src = window.NasaReal && window.NasaReal.SOURCES && window.NasaReal.SOURCES[k];
+      var acc = '';
+      if (src) {
+        acc = '<div class="layacc">✓ ' + (src.provider || 'NASA') + ' · ' +
+              (src.resolution || '分辨率待核') + ' · ' +
+              (src.level || '') + '</div>';
+      }
       return '<div class="layrow' + (on ? ' on' : '') + '" data-lay="' + k + '" data-kind="raster" role="checkbox" aria-checked="' + on + '" tabindex="0">' +
         '<i class="laybox"></i>' + swatch +
         '<div class="laytx"><div class="laynm">' + L.name + '</div>' +
-        '<div class="layds ell">' + shortDesc(L) + '</div></div>' +
+        '<div class="layds ell">' + shortDesc(L) + '</div>' + acc + '</div>' +
         '</div>';
     }).join('');
     var bizItems =

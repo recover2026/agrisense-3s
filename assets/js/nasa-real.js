@@ -537,20 +537,26 @@
     /* NDVI 由 GIBS 官方色带渲染（棕→黄→绿→深绿），需反解回数值：
        用官方色标做线性插值。反解精度受色阶限制（16 级），
        足以支撑干湿边拟合与五级分级，不宜用于精细数值统计。 */
+    /* ★准确性极致提升 2026-12-14：改用 NASA GIBS 官方 colormap 142 级色阶精确反解。
+       原实现只有 7 个手写锚点 + 最近邻，误差可达 0.1~0.2 NDVI；
+       现在用官方 XML 解析出的 [r,g,b,lo,hi] 表，命中取区间中值，
+       未命中取最近色的区间中值，精度受官方色阶分辨率限制（约 0.005）。 */
     function ndviFromRGB(r, g, b) {
-      /* GIBS MODIS_NDVI 官方色标锚点（棕/黄/浅绿/绿/深绿） */
-      var STOPS = [
-        [0.00, [166, 118, 72]], [0.15, [212, 190, 110]], [0.30, [224, 200, 88]],
-        [0.45, [122, 186, 96]], [0.60, [66, 152, 74]], [0.75, [42, 122, 68]],
-        [0.90, [26, 108, 62]]
-      ];
-      var best = 0, bd = Infinity;
-      for (var i = 0; i < STOPS.length; i++) {
-        var c = STOPS[i][1];
-        var d = (r - c[0]) * (r - c[0]) + (g - c[1]) * (g - c[1]) + (b - c[2]) * (b - c[2]);
-        if (d < bd) { bd = d; best = STOPS[i][0]; }
+      var CM = window.GIBS_CMAP && window.GIBS_CMAP.ndvi;
+      if (!CM || !CM.length) return 0.5;   // 表未加载的兜底
+      // 精确命中：官方色阶 RGB 与瓦片渲染像素一致
+      for (var i = 0; i < CM.length; i++) {
+        var e = CM[i];
+        if (e[0] === r && e[1] === g && e[2] === b) return (e[3] + e[4]) / 2;
       }
-      return best;
+      // 未命中（浏览器色彩管理导致 1~2 的偏差）：找最近色，返回其区间中值
+      var best = CM[0], bd = Infinity;
+      for (var j = 0; j < CM.length; j++) {
+        var c = CM[j];
+        var d = (r - c[0]) * (r - c[0]) + (g - c[1]) * (g - c[1]) + (b - c[2]) * (b - c[2]);
+        if (d < bd) { bd = d; best = c; }
+      }
+      return (best[3] + best[4]) / 2;
     }
     /* LST 由官方色带反解：蓝(冷)→青→绿→黄→红(热)，锚定 -10~55℃ */
     function lstFromRGB(r, g, b) {

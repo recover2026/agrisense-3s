@@ -813,6 +813,9 @@ body{
 .layrow .laybox{left:0}
 .layrow .laynm{font-size:12px;line-height:1.35;color:var(--txt-1)}
 .layrow .layds{font-size:10.5px;line-height:1.4;color:var(--txt-3);margin-top:1px}
+/* ★准确性提升：图层卡片上的真实数据源/分辨率/适用尺度徽章 */
+.layrow .layacc{font-size:9.5px;line-height:1.35;color:#7fd1a8;margin-top:3px;opacity:.9}
+.layrow.on .layacc{color:#9ae6bd;opacity:1}
 .layrow.on .laynm{color:var(--txt-1);font-weight:600}
 .layrow.on .layds{color:var(--txt-2)}
 .layrow.on .laychip{box-shadow:inset 0 0 0 1px rgba(255,255,255,.45)}

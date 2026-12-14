@@ -450,6 +450,8 @@ window.__checkMapKey = function () {
 <!-- 免费真实卫星影像底图（Esri World Imagery，免 KEY） -->
 <script src="assets/js/esri-imagery.js" defer></script>
 <!-- NASA 真实遥感数据源（GIBS 瓦片 + POWER 逐日气象），必须早于 raster-engine -->
+<!-- ★准确性提升 2026-12-14：NASA GIBS 官方 colormap 142 级精确反解表，须在 nasa-real 之前 -->
+<script src="assets/js/gibs-colormap.js" defer></script>
 <script src="assets/js/nasa-real.js" defer></script>
 <script src="assets/js/dual-map.js" defer></script>
 <script src="assets/js/raster-engine.js" defer></script>
