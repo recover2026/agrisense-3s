@@ -222,7 +222,9 @@
     pts.forEach(function (p, i) {
       var x = p[0], y = p[1];
       // 半径基于网格，保证不超出邻格
-      var r = cell * (0.30 + rnd() * 0.16);
+      // ★体验优化 2026-12-14：原 0.30~0.46 在密集县区图斑互相堆叠、
+      //   且边缘图斑明显溢出县界；缩到 0.24~0.38，地块间留白更清楚。
+      var r = cell * (0.24 + rnd() * 0.14);
       var sides = 5 + Math.floor(rnd() * 3);
       var rot = rnd() * Math.PI * 2;
       var ring = [];

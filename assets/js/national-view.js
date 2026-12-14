@@ -1165,7 +1165,9 @@ var N = {
       ? '切换「遥感专题栅格 / 纯矢量」'
       : '全国与省级展示卫星影像 + 风险分级；下钻到市/县/乡可启用遥感专题栅格';
     var sp = rg.querySelector('span');
-    if (sp) sp.textContent = ok ? (N.rasterOn ? '影像' : '纯矢量') : '栅格（需下钻到市县）';
+    // ★体验优化 2026-12-14：原文案"栅格（需下钻到市县）"塞在右上角小按钮里
+    //   拥挤且读不全；精简为"栅格·下钻启用"，完整原因保留在 title 提示。
+    if (sp) sp.textContent = ok ? (N.rasterOn ? '影像' : '纯矢量') : '栅格·下钻启用';
     window.__NAT_RASTER_TOGGLE_SYNC__ = syncRasterToggle;
   }
 
