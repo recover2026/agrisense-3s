@@ -2726,15 +2726,19 @@ var N = {
     GP.provinces.forEach(function (p) {
       var info = NAT.provInfo(p.c) || { risk: 3, prem: null };
       var c;
-      if (N.activeLayer === 'cover') {
+      var anyBiz = N.bizSet.cover || N.bizSet.disaster;
+      if (N.bizSet.cover || N.activeLayer === 'cover') {
         // 未核实省份不着色（用中性色），避免"未核实"被误读成"规模低"
         c = (typeof info.prem === 'number' && premMax > 0) ? premColor(info.prem, premMax) : 'rgb(38,52,70)';
       }
-      else if (N.activeLayer === 'disaster') c = NAT.disasterField(p.c) ? 'rgb(248,113,113)' : 'rgb(56,89,120)';
+      else if (N.bizSet.disaster || N.activeLayer === 'disaster') c = NAT.disasterField(p.c) ? 'rgb(248,113,113)' : 'rgb(56,89,120)';
       else c = riskColor(info.risk);
       var rgb = rgbOf(c);
+      /* ★图层系统升级：无业务专题勾选时省面中性淡色，避免来源不明色块盖住卫星影像 */
+      var fillAlpha = anyBiz ? 0.5 : 0.55;
+      if (!anyBiz) { rgb = [120, 138, 162]; fillAlpha = 0.14; }
       DM.area(MI, { n: p.n, c: p.c, kind: 'prov', r: abs(p) }, {
-        fill: 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',.55)',
+        fill: 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + fillAlpha + ')',
         stroke: EDGE.city.c, strokeWidth: 1.3
       });
       var b = abox(p);
@@ -2745,6 +2749,7 @@ var N = {
 
 
     DM.fit(MI, bbox);
+    updateLayerHUD();   // ★图层系统升级：首屏/下钻时刷新"当前图层构成"条
 
     /* 栅格底纹必须在 DM.fit 之后 —— 栅格 canvas 依赖当前视图变换定位，
        放在 fit 之前会导致整幅底色错位（实测地图区白底占比 98.4%）。
@@ -4051,6 +4056,27 @@ var N = {
             Object.keys(N.bizSet).filter(function (k) { return N.bizSet[k]; }).length;
     el.textContent = n ? ('已叠加 ' + n + ' 个专题') : '未叠加专题';
     el.classList.toggle('zero', n === 0);
+    updateLayerHUD();
+  }
+
+  /* ★图层系统升级 2026-12-14：更新地图左上角「当前图层构成」说明条。
+     把底图/边界/地名/各专题如实列出，每项带色点，根治"图层没分清"。 */
+  function updateLayerHUD() {
+    var el = $('#nat-layer-hud'); if (!el) return;
+    var chips = [];
+    if (N.showBase) chips.push('<span class="lh-chip lh-base"><i style="background:#5b9bd5;color:#5b9bd5"></i>卫星影像底图</span>');
+    if (N.showEdge) chips.push('<span class="lh-chip"><i style="background:#cbd5e1;color:#cbd5e1"></i>行政边界</span>');
+    if (N.showLabel) chips.push('<span class="lh-chip"><i style="background:#fff;color:#fff"></i>地名标注</span>');
+    var rsOn = Object.keys(NAT.LAYERS).filter(function (k) { return N.rasterSet[k]; });
+    rsOn.forEach(function (k) {
+      var L = NAT.LAYERS[k], c = (L.legend && L.legend[0] && L.legend[0].c) || '#52c41a';
+      chips.push('<span class="lh-chip"><i style="background:' + c + ';color:' + c + '"></i>' + L.name + '</span>');
+    });
+    if (N.bizSet.cover) chips.push('<span class="lh-chip"><i style="background:#f59e0b;color:#f59e0b"></i>承保热力</span>');
+    if (N.bizSet.disaster) chips.push('<span class="lh-chip"><i style="background:#f87171;color:#f87171"></i>灾情分布</span>');
+    if (!rsOn.length && !N.bizSet.cover && !N.bizSet.disaster)
+      chips.push('<span class="lh-chip lh-none">未叠加专题 · 纯净底图视图</span>');
+    el.innerHTML = chips.join('');
   }
 
   /* 集合为空时把所有栅格 canvas 彻底隐藏。
@@ -4140,9 +4166,9 @@ var N = {
     $$('#nat-layers .layrow').forEach(function (el) {
       el.addEventListener('click', function () {
         var lay = el.dataset.lay;
-        if (lay === 'base') { N.showBase = !N.showBase; applyBaseVisibility(); return; }
+        if (lay === 'base') { N.showBase = !N.showBase; applyBaseVisibility(); updateLayerHUD(); return; }
         if (lay === 'edge') { N.showEdge = !N.showEdge; el.classList.toggle('on', N.showEdge);
-          el.setAttribute('aria-checked', String(N.showEdge)); redrawCurrent(); return; }
+          el.setAttribute('aria-checked', String(N.showEdge)); redrawCurrent(); updateLayerHUD(); return; }
         if (lay === 'label') {
           N.showLabel = !N.showLabel;
           el.classList.toggle('on', N.showLabel);
@@ -4161,6 +4187,7 @@ var N = {
             if (RS && MI && MI.host) { try { RS.clearOverlayLabels(MI.host); } catch (e2) { } }
           }
           redrawCurrent();
+          updateLayerHUD();
           return;
         }
         toggleLayer(el);
@@ -4287,6 +4314,22 @@ var N = {
     var box = $('#nat-legend');
     if (!box) return;
 
+    /* ★图层系统升级 2026-12-14：图例顶部「当前视图构成」说明，
+       把专题色阶与底图/边界分开表述，避免把专题色误读成风险色。 */
+    var rsN = Object.keys(NAT.LAYERS).filter(function (x) { return N.rasterSet[x]; }).length;
+    var bizN = (N.bizSet.cover ? 1 : 0) + (N.bizSet.disaster ? 1 : 0);
+    var viewNote = '<div class="lg-view-note">' +
+      '<div class="lvn-t">当前视图构成</div>' +
+      '<div class="lvn-r"><span class="lvn-k">底图</span><span>' + (N.showBase ? '卫星影像（Esri）' : '纯色矢量') + '</span></div>' +
+      '<div class="lvn-r"><span class="lvn-k">行政边界</span><span>' + (N.showEdge ? '省/市/县界线' : '已隐藏') + '</span></div>' +
+      '<div class="lvn-r"><span class="lvn-k">专题叠加</span><span>' +
+        (rsN || bizN ? ('遥感 ' + rsN + ' 层 · 业务 ' + bizN + ' 层') : '无 · 纯净底图') + '</span></div></div>';
+    if (!rsN && !bizN && k !== 'cover' && k !== 'disaster') {
+      box.innerHTML = viewNote +
+        '<div class="note" style="margin-top:9px">当前为<b>纯净底图视图</b>：只显示卫星影像与行政边界，未叠加专题色块。<br>在「遥感专题图层」勾选项目后，此处显示对应色阶图例。</div>';
+      return;
+    }
+
     /* ════════════════════════════════════════════════════════════
        图例面板增强（2026-10-15，按《3S平台完善》PPT 第2/4/5/6/7页落地）
        ------------------------------------------------------------
@@ -4303,7 +4346,7 @@ var N = {
 
     /* ---- ① 灾种模式：保持原有圆点图例 ---- */
     if (k === 'disaster') {
-      box.innerHTML = NAT.DISASTERS.map(function (d) {
+      box.innerHTML = viewNote + NAT.DISASTERS.map(function (d) {
         var cls = { '红色': 'tag-red', '橙色': 'tag-orange', '黄色': 'tag-yellow', '蓝色': 'tag-blue' }[d.level];
         return '<div class="lg-item"><i class="lg-sw" style="background:rgba(248,113,113,.5);border-radius:50%"></i>' +
           '<b class="lg-v">' + d.name + '</b>' +
@@ -4317,9 +4360,9 @@ var N = {
       var ps = Object.keys(NAT.PROV)
         .map(function (c) { return NAT.PROV[c].prem; })
         .filter(function (v) { return typeof v === 'number' && v > 0; });
-      if (!ps.length) { box.innerHTML = '<div class="lg-empty">暂无可溯源的保费规模数据</div>'; return; }
+      if (!ps.length) { box.innerHTML = viewNote + '<div class="lg-empty">暂无可溯源的保费规模数据</div>'; return; }
       var lo = Math.min.apply(null, ps), hi = Math.max.apply(null, ps);
-      box.innerHTML =
+      box.innerHTML = viewNote +
         '<div class="lg-head"><b>保费规模</b><span class="lg-unit">单位：亿元</span></div>' +
         '<div class="lg-ramp"><div class="lg-bar" style="background:linear-gradient(90deg,#1e3a5f,#3b82f6,#fbbf24,#f87171)"></div>' +
         '<div class="lg-ax"><span>低 ' + lo.toFixed(1) + ' 亿</span><span>高 ' + hi.toFixed(1) + ' 亿</span></div></div>' +
@@ -4330,7 +4373,7 @@ var N = {
 
     /* ---- ③ 遥感专题：PPT 要求的完整图例 ---- */
     var L = NAT.LAYERS[k];
-    if (!L) { box.innerHTML = '<div class="lg-empty">当前为矢量分级模式，暂无专题图例</div>'; return; }
+    if (!L) { box.innerHTML = viewNote + '<div class="lg-empty">当前为矢量分级模式，暂无专题图例</div>'; return; }
     var NR = window.NasaReal;
     var S = NR && NR.SOURCES[k];
     var html = '';
@@ -4391,7 +4434,7 @@ var N = {
               (L.unit ? L.unit + ' ' : '') + L.range[0] + ' ~ ' + L.range[1] +
               '；切换日期时色标不变，数值才可直接跨期对比</div>';
     }
-    box.innerHTML = html;
+    box.innerHTML = viewNote + html;
   }
 
   function buildProvinceRank() {

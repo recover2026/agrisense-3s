@@ -704,6 +704,9 @@
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(lay._buf, 0, 0, W, H);
     ctx.globalAlpha = 1;
+    /* ★图层系统升级 2026-12-14：记录本次渲染所用视图基准，
+       供拖动时 R.onViewChange 用 CSS transform 瞬时对齐（避免每步重绘卡顿）。 */
+    lay._bx = geo.tx; lay._by = geo.ty; lay._bs = geo.scale;
 
     if (opt.onStats) {
       var lv = [];
@@ -713,6 +716,34 @@
         cs: cs, pixelM: cs / geo.scale
       });
     }
+  };
+
+  /* ★图层系统升级 2026-12-14：视图变化时的即时同步 —— 修"拖动后专题层与边界脱节"。
+     geo-engine 的 _apply() 每次视图变化都调 onViewChange(this)（钩子一直在），
+     但新版 R 此前没实现该函数 → 拖动时专题 canvas 完全不跟随，色块与行政边界撕开。
+     折中：平移用 CSS transform 瞬时对齐，缩放才清掉交给重绘。
+     推导：SVG stack = translate(tx,ty) scale(s,-s)，世界点屏幕 y = ty - Wy*s；
+       canvas 在基准 (_bx,_by,_bs) 下画在 _by - Wy*_bs；缩放相同时对齐平移量：
+         dx = tx - _bx,  dy = ty - _by   ← X/Y 同号！
+       （scale 的负号已在 render 绘制时消费，平移同步切勿再翻一次 Y） */
+  R.onViewChange = function (geo) {
+    if (!geo || !geo.scale) return false;
+    var changed = false;
+    for (var k in R.layers) {
+      var lay = R.layers[k];
+      if (!lay || !lay.canvas) continue;
+      if (lay._bx == null) { lay._bx = geo.tx; lay._by = geo.ty; lay._bs = geo.scale; continue; }
+      if (Math.abs(geo.scale - lay._bs) >= 1e-12) {
+        lay.canvas.style.transform = 'none';
+        lay._bx = geo.tx; lay._by = geo.ty; lay._bs = geo.scale;
+        changed = true; continue;
+      }
+      var dx = geo.tx - lay._bx, dy = geo.ty - lay._by;
+      if (dx === 0 && dy === 0) continue;
+      lay.canvas.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+      changed = true;
+    }
+    return changed;
   };
 
   /* ==================================================================
