@@ -819,3 +819,45 @@ body{
 .layrow.on .laynm{color:var(--txt-1);font-weight:600}
 .layrow.on .layds{color:var(--txt-2)}
 .layrow.on .laychip{box-shadow:inset 0 0 0 1px rgba(255,255,255,.45)}
+
+/* ===== 2026-12-16 地块圈画与面积量测工具 ===== */
+.fd-toggle{position:absolute;right:12px;top:140px;z-index:30;padding:7px 12px;border-radius:9px;
+  border:1px solid #e8a33d;background:rgba(22,32,52,.92);color:#ffd166;font-size:12px;font-weight:700;
+  cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 3px 12px rgba(0,0,0,.35)}
+.fd-toggle:hover{background:rgba(40,52,78,.95)}
+.fd-toggle.on{background:#e8a33d;color:#1a2233}
+.fd-finish{position:absolute;right:12px;top:178px;z-index:31;padding:7px 14px;border-radius:9px;
+  border:1px solid #52d679;background:#2e8b57;color:#fff;font-size:12px;font-weight:700;cursor:pointer;
+  box-shadow:0 3px 12px rgba(0,0,0,.35)}
+.fd-hint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;
+  padding:8px 16px;border-radius:8px;background:rgba(12,20,36,.93);color:#ffe08a;font-size:12.5px;
+  border:1px solid rgba(232,163,61,.5);pointer-events:none;white-space:nowrap}
+#nat-map.fd-drawing{cursor:crosshair}
+.fd-mask{position:fixed;inset:0;z-index:10000;background:rgba(4,10,20,.72);display:flex;align-items:center;justify-content:center}
+.fd-panel{background:#16213a;border:1px solid #35507a;border-radius:14px;padding:24px 26px;width:380px;
+  box-shadow:0 18px 60px rgba(0,0,0,.6);color:#e8f0fa}
+.fd-panel h3{margin:0 0 16px;font-size:18px;color:#ffd166}
+.fd-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:11px 0;font-size:13px}
+.fd-row>span,.fd-row>label{color:#9fb6d4;flex:0 0 92px}
+.fd-row b{color:#e8f0fa;text-align:right;flex:1}
+.fd-row .fd-area{color:#ffd166;font-size:15px}
+.fd-row select,.fd-row input{flex:1;padding:7px 9px;border-radius:7px;border:1px solid #35507a;
+  background:#0e1930;color:#e8f0fa;font-size:13px;outline:none}
+.fd-btns{display:flex;gap:10px;margin-top:20px;justify-content:flex-end}
+.fd-btns button{padding:9px 18px;border-radius:8px;border:1px solid #35507a;cursor:pointer;font-size:13px;font-weight:600}
+#fd-save{background:#2e8b57;color:#fff;border-color:#3fb56e}
+#fd-cancel{background:transparent;color:#9fb6d4}
+.fd-list{position:fixed;right:16px;bottom:16px;z-index:9000;width:560px;max-height:56vh;overflow:auto;
+  background:rgba(14,24,42,.97);border:1px solid #35507a;border-radius:12px;padding:12px 14px;
+  box-shadow:0 12px 40px rgba(0,0,0,.5);color:#dce8f4}
+.fd-list-h{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:#ffd166;margin-bottom:10px}
+.fd-list-h span{background:#e8a33d;color:#1a2233;border-radius:10px;padding:1px 8px;font-size:12px}
+.fd-list-h button{margin-left:auto;padding:4px 10px;border-radius:6px;border:1px solid #35507a;
+  background:#1c2c48;color:#cfe0f5;font-size:11px;cursor:pointer}
+.fd-list table{width:100%;border-collapse:collapse;font-size:11.5px}
+.fd-list th,.fd-list td{padding:6px 5px;border-bottom:1px solid #243a5c;text-align:left}
+.fd-list th{color:#8fa9c8;font-weight:600}
+.fd-del{padding:2px 8px;border-radius:5px;border:1px solid #8b3a3a;background:transparent;color:#ff9a9a;cursor:pointer;font-size:11px}
+.fd-listbtn{position:absolute;right:12px;top:222px;z-index:30;padding:6px 10px;border-radius:9px;
+  border:1px solid #35507a;background:rgba(22,32,52,.9);color:#9fd8ff;font-size:11px;font-weight:600;cursor:pointer}
+.fd-listbtn:hover{background:rgba(40,60,90,.95)}
