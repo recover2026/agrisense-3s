@@ -861,3 +861,32 @@ body{
 .fd-listbtn{position:absolute;right:12px;top:222px;z-index:30;padding:6px 10px;border-radius:9px;
   border:1px solid #35507a;background:rgba(22,32,52,.9);color:#9fd8ff;font-size:11px;font-weight:600;cursor:pointer}
 .fd-listbtn:hover{background:rgba(40,60,90,.95)}
+/* ===== 2026-12-16 资质县区定位 + 资质标签 ===== */
+.fd-findbtn{position:absolute;right:12px;top:258px;z-index:30;padding:6px 10px;border-radius:9px;
+  border:1px solid #ffd166;background:rgba(40,32,18,.9);color:#ffd166;font-size:11px;font-weight:600;cursor:pointer}
+.fd-findbtn:hover{background:rgba(70,55,25,.95)}
+.fd-qual-yes{color:#7fe0a8;font-size:12px}
+.fd-qual-no{color:#c88;font-size:12px}
+.fd-qtag{font-size:10px;padding:2px 5px;border-radius:4px;white-space:nowrap}
+.fd-qtag.q-pol{background:rgba(255,180,60,.18);color:#ffd166}
+.fd-qtag.q-qual{background:rgba(90,180,255,.16);color:#9fd8ff}
+.fd-qtag.q-none{background:rgba(255,100,100,.14);color:#ff9a9a}
+.fd-finder{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:9500;width:560px;
+  background:#121e34;border:1px solid #3d5a86;border-radius:14px;padding:16px 18px;
+  box-shadow:0 20px 60px rgba(0,0,0,.6);color:#dce8f4}
+.fd-finder-h{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;color:#ffd166;margin-bottom:12px}
+.fd-finder-h span{font-size:11px;color:#9fb6d4;font-weight:400}
+.fd-finder-h button{margin-left:auto;background:transparent;border:1px solid #35507a;color:#9fb6d4;
+  border-radius:6px;cursor:pointer;padding:2px 9px}
+.fd-finder input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #3d5a86;
+  background:#0b1526;color:#eaf2ff;font-size:14px;outline:none;box-sizing:border-box}
+.fd-finder input:focus{border-color:#ffd166}
+.fd-finder-tip{font-size:11px;color:#7f9bbd;margin:8px 2px}
+.fd-finder-results{max-height:340px;overflow:auto;margin-top:6px}
+.fd-finder-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid #243a5c;cursor:pointer;font-size:12.5px}
+.fd-finder-row:hover{background:#1b2b46}
+.fd-finder-row b{min-width:110px;color:#eaf2ff}
+.fd-finder-row span{flex:1;color:#8fa9c8;font-size:11px}
+.fd-finder-row em{font-style:normal;font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(255,180,60,.18);color:#ffd166}
+.fd-finder-row em.q{background:rgba(90,180,255,.16);color:#9fd8ff}
+.fd-finder-empty{padding:22px;text-align:center;color:#7f9bbd;font-size:12px}

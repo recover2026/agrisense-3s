@@ -58,6 +58,58 @@
     return t ? t.textContent.split('·')[0].trim() : '未知区域';
   }
 
+  /* ===== 阳光资质体系：1422经营资质 + 271政策性资格（来自08库台账,基准2026-08-14） =====
+     按 adcode 查询某县是否在阳光资质清单里，返回资格标签与归属机构。
+     找不到 adcode 时，尝试按当前县名/市名匹配。 */
+  var _qualIdx = null;
+  function qualIndex() {
+    if (_qualIdx) return _qualIdx;
+    _qualIdx = { byCode: {}, byName: {} };
+    var Q = window.__QUAL__;
+    if (!Q) return _qualIdx;
+    (Q.qual || []).forEach(function (r) {
+      var e = _qualIdx.byCode[String(r.c)] || { qual: false, pol: [], name: r.n, p: r.p, ct: r.ct, org: [] };
+      e.qual = true; e.name = r.n; e.p = r.p; e.ct = r.ct;
+      e.org.push([r.o, r.z, r.b].filter(Boolean).join(' / '));
+      _qualIdx.byCode[String(r.c)] = e;
+      _qualIdx.byName[r.n] = String(r.c);
+    });
+    (Q.pol || []).forEach(function (r) {
+      var c = String(r.c);
+      var e = _qualIdx.byCode[c] || { qual: false, pol: [], name: r.n, p: '', ct: '', org: [] };
+      e.pol.push(r.t || '政策性'); e.name = e.name || r.n;
+      if (r.k) e.polDetail = (e.polDetail || '') + r.k + '；';
+      _qualIdx.byCode[c] = e;
+    });
+    return _qualIdx;
+  }
+  function qualOf(code, name) {
+    var idx = qualIndex();
+    var c = String(code || '');
+    if (!idx.byCode[c] && name) c = idx.byName[name] || '';
+    var e = idx.byCode[c];
+    if (!e) return { has: false, code: c, label: '非阳光资质清单内' };
+    var tags = [];
+    if (e.qual) tags.push('经营资质');
+    if (e.pol.length) tags.push('政策性资格(' + e.pol.join('+') + ')');
+    return { has: true, code: c, qual: !!e.qual, pol: e.pol, tags: tags.join(' / '),
+      name: e.name, p: e.p, ct: e.ct, org: e.org.slice(0, 2), polDetail: e.polDetail || '' };
+  }
+  /* 当前地图所在县/市的 adcode（从标题或 state 推断） */
+  function curAdcode() {
+    var N = window.__NAT__;
+    if (!N) return { code: '', name: '' };
+    // 优先用最深层的已选行政区，不依赖 level（异步渲染可能滞后改变 level）
+    if (N.curCounty) return { code: String(N.curCounty), name: countyNameFromTitle() };
+    if (N.curCity) return { code: String(N.curCity), name: countyNameFromTitle() };
+    if (N.curProvince) return { code: String(N.curProvince), name: countyNameFromTitle() };
+    return { code: '', name: countyNameFromTitle() };
+  }
+  function countyNameFromTitle() {
+    var t = $('#nat-title');
+    return t ? t.textContent.split('·')[0].trim() : '';
+  }
+
   function load() {
     try { state.fields = JSON.parse(localStorage.getItem(KEY) || '[]'); }
     catch (e) { state.fields = []; }
@@ -156,7 +208,9 @@
   function onMapClick(e) {
     if (!state.active) return;
     // 忽略控件上的点击
-    if (e.target.closest('.gs-ctl,.nat-hud,.fd-panel,.nat-raster-toggle')) return;
+    if (e.target.closest('.gs-ctl,.nat-hud,.fd-panel,.nat-raster-toggle,.fd-toggle,.fd-finish,.fd-listbtn,.fd-findbtn')) return;
+    // ★关键：圈画模式下阻止点击穿透到地图下钻（否则点着点着就从县跳回省了）
+    e.stopPropagation(); e.preventDefault();
     var ll = screenToLL(e.clientX, e.clientY);
     if (!ll) return;
     state.pts.push(ll);
@@ -169,9 +223,14 @@
     if (state.pts.length < 3) { setHint('至少需要3个点才能构成地块'); return; }
     var m2 = areaM2(state.pts), ll = llCenter(state.pts);
     var opts = CROPS.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join('');
+    var ac = curAdcode(), q = qualOf(ac.code, ac.name);
+    var qualHtml = q.has
+      ? '<span class="fd-qual-yes">✓ ' + q.tags + '</span>'
+      : '<span class="fd-qual-no">非阳光资质清单内</span>';
     var html = '<div class="fd-mask"><div class="fd-panel">' +
       '<h3>地块信息</h3>' +
       '<div class="fd-row"><span>所在区域</span><b>' + curRegion() + '</b></div>' +
+      '<div class="fd-row"><span>阳光资质</span><b>' + qualHtml + '</b></div>' +
       '<div class="fd-row"><span>量测面积</span><b class="fd-area">' + fmtArea(m2) + '</b></div>' +
       '<div class="fd-row"><span>中心坐标</span><b>' + ll[1].toFixed(5) + '°N, ' + ll[0].toFixed(5) + '°E</b></div>' +
       '<div class="fd-row"><label>作物类型（人工确定）</label>' +
@@ -182,9 +241,13 @@
     var wrap = document.createElement('div'); wrap.id = 'fd-dialog'; wrap.innerHTML = html;
     document.body.appendChild(wrap);
     $('#fd-save').onclick = function () {
+      var ac = curAdcode();
+      var q = qualOf(ac.code, ac.name);
       state.fields.push({
         id: Date.now(), name: $('#fd-name').value || '地块', crop: $('#fd-crop').value,
-        region: curRegion(), area_m2: m2, lls: state.pts.slice(), time: new Date().toISOString()
+        region: curRegion(), adcode: ac.code, area_m2: m2, lls: state.pts.slice(),
+        qual: q.has ? q.tags : '非阳光资质清单内', qualOrg: q.org || [],
+        time: new Date().toISOString()
       });
       save(); renderSaved(); closeDialog(); state.active = false;
       var btn = $('#fd-toggle'); if (btn) btn.classList.remove('on');
@@ -195,19 +258,118 @@
   }
   function closeDialog() { var d = $('#fd-dialog'); if (d) d.remove(); }
 
+  /* ===== 资质县区快速定位：搜索县名/adcode → 直接跳到该县 ===== */
+  function openFinder() {
+    var old = $('#fd-finder'); if (old) { old.remove(); return; }
+    if (!window.__QUAL__) {
+      // 资质数据是懒加载的（qual视图首次打开才注入），这里主动加载
+      if (window.__QUAL_LOADING__) {
+        var t = setInterval(function () {
+          if (window.__QUAL__) { clearInterval(t); openFinder(); }
+        }, 150);
+        setTimeout(function () { clearInterval(t); }, 8000);
+        return;
+      }
+      window.__QUAL_LOADING__ = true;
+      var s = document.createElement('script');
+      s.src = 'assets/data/sunshine-qualification.js';
+      s.onload = function () { openFinder(); };
+      s.onerror = function () { window.__QUAL_LOADING__ = false; alert('资质数据加载失败，请刷新重试'); };
+      document.head.appendChild(s);
+      return;
+    }
+    _qualIdx = null;  // 数据可能刚加载，重建索引
+    var el = document.createElement('div');
+    el.id = 'fd-finder'; el.className = 'fd-finder';
+    el.innerHTML = '<div class="fd-finder-h">阳光资质县区定位 <span>1422经营资质 / 271政策性</span>' +
+      '<button id="fd-finder-close">✕</button></div>' +
+      '<input id="fd-finder-q" placeholder="输入县名 / 市名 / 6位adcode，如：思茅 或 530802" autocomplete="off">' +
+      '<div class="fd-finder-tip" id="fd-finder-tip">输字即搜 · 点击结果直接跳转到该县地图</div>' +
+      '<div class="fd-finder-results" id="fd-finder-results"></div>';
+    document.body.appendChild(el);
+    $('#fd-finder-close').onclick = function () { el.remove(); };
+    var inp = $('#fd-finder-q');
+    inp.addEventListener('input', function () { renderFinderResults(inp.value.trim()); });
+    renderFinderResults('');
+    setTimeout(function () { inp.focus(); }, 100);
+  }
+  function renderFinderResults(q) {
+    var box = $('#fd-finder-results'); if (!box) return;
+    var Q = window.__QUAL__; if (!Q) return;
+    var polSet = {}; (Q.pol || []).forEach(function (p) { polSet[String(p.c)] = p.t || '政策性'; });
+    var all = Q.qual || [];
+    var list = all.filter(function (r) {
+      if (!q) return false;
+      q = q.toLowerCase();
+      return String(r.c).indexOf(q) >= 0 || (r.n || '').toLowerCase().indexOf(q) >= 0 ||
+             (r.ct || '').toLowerCase().indexOf(q) >= 0 || (r.p || '').toLowerCase().indexOf(q) >= 0;
+    }).slice(0, 40);
+    if (!q) {
+      box.innerHTML = '<div class="fd-finder-empty">常用：输入“思茅”“墨江”“潍坊”或直接输入6位县码</div>';
+      return;
+    }
+    if (!list.length) { box.innerHTML = '<div class="fd-finder-empty">未找到匹配县区</div>'; return; }
+    box.innerHTML = list.map(function (r) {
+      var pol = polSet[String(r.c)];
+      return '<div class="fd-finder-row" data-code="' + r.c + '">' +
+        '<b>' + r.n + '</b><span>' + r.p + ' · ' + r.ct + ' · ' + r.c + '</span>' +
+        (pol ? '<em>政策性' + pol + '</em>' : '<em class="q">经营资质</em>') + '</div>';
+    }).join('');
+    $$('.fd-finder-row', box).forEach(function (row) {
+      row.onclick = function () { jumpToCounty(row.getAttribute('data-code')); };
+    });
+  }
+  /* 跨省跨市跳到指定县：省→市→县，每步等渲染 */
+  function jumpToCounty(code) {
+    code = String(code);
+    var V = window.__NAT_VIEW__, N = window.__NAT__;
+    if (!V || !N) return;
+    var pcode = code.slice(0, 2) + '0000';
+    var ccode = code.slice(0, 4) + '00';
+    var finder = $('#fd-finder'); if (finder) finder.remove();
+    setHint('正在定位 ' + code + ' …');
+    /* 逐级下钻：每级给足时间让异步 geo 数据加载与渲染完成。
+       实测 2.2s/级可靠；失败时重试一次整条链路。 */
+    function drill(attempt) {
+      try { V.pickProvince(pcode); } catch (e) {}
+      setTimeout(function () {
+        try { V.pickCity(ccode); } catch (e) {}
+        setTimeout(function () {
+          try { V.pickCounty(code); } catch (e) {}
+          setTimeout(function () {
+            if (String(N.curCounty) === code) {
+              var q = qualOf(code);
+              setHint('✓ 已定位 ' + (q.name || code) + (q.has ? ' · ' + q.tags : ''));
+              setTimeout(function () { setHint(''); }, 4500);
+            } else if (attempt < 1) {
+              drill(attempt + 1);
+            } else {
+              setHint('定位失败：' + code + ' 的市/县边界数据加载超时，请手动下钻到该县');
+              setTimeout(function () { setHint(''); }, 6000);
+            }
+          }, 1800);
+        }, 2400);
+      }, 2400);
+    }
+    drill(0);
+  }
+
   /* 地块列表 */
   function openList() {
     var old = $('#fd-list'); if (old) old.remove();
     if (!state.fields.length) return;
     var rows = state.fields.map(function (f, i) {
+      var qc = f.qual || '';
+      var qcls = qc.indexOf('政策性') >= 0 ? 'q-pol' : (qc.indexOf('经营资质') >= 0 ? 'q-qual' : 'q-none');
       return '<tr data-i="' + i + '"><td>' + f.name + '</td><td>' + f.crop + '</td>' +
              '<td>' + fmtArea(f.area_m2) + '</td><td>' + f.region + '</td>' +
+             '<td><span class="fd-qtag ' + qcls + '">' + (qc || '-') + '</span></td>' +
              '<td><button class="fd-del" data-i="' + i + '">删</button></td></tr>';
     }).join('');
     var el = document.createElement('div'); el.id = 'fd-list'; el.className = 'fd-list';
     el.innerHTML = '<div class="fd-list-h">已圈地块 <span>' + state.fields.length + '</span> ' +
       '<button id="fd-export">导出GeoJSON</button><button id="fd-close">收起</button></div>' +
-      '<table><thead><tr><th>名称</th><th>作物</th><th>面积</th><th>区域</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+      '<table><thead><tr><th>名称</th><th>作物</th><th>面积</th><th>区域</th><th>阳光资质</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
     document.body.appendChild(el);
     $('#fd-close').onclick = function () { el.remove(); };
     $('#fd-export').onclick = exportGeoJSON;
@@ -222,8 +384,10 @@
       var ring = f.lls.map(function (p) { return [p[0], p[1]]; });
       if (ring.length && (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1])) ring.push(ring[0].slice());
       return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] },
-        properties: { name: f.name, crop: f.crop, region: f.region, area_m2: f.area_m2, time: f.time,
-          note: '面积由球面多边形算法量测；作物类型由使用者人工确定' } };
+        properties: { name: f.name, crop: f.crop, region: f.region, adcode: f.adcode || '',
+          sun_qualification: f.qual || '', org: (f.qualOrg || []).join('；'),
+          area_m2: f.area_m2, time: f.time,
+          note: '面积由球面多边形算法量测；作物类型由使用者人工确定；资质标签来自08库台账(基准2026-08-14)' } };
     }) };
     var blob = new Blob([JSON.stringify(fc, null, 2)], { type: 'application/geo+json' });
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
@@ -234,6 +398,16 @@
   /* 初始化：加按钮 + 绑定事件 */
   function init() {
     load();
+    // 资质数据是懒加载的（qual视图首次打开才注入）。圈地块需要实时标注资质，
+    // 所以这里主动预加载一次（内部脱敏小文件，~250KB，不影响首屏）。
+    if (!window.__QUAL__ && !window.__QUAL_LOADING__) {
+      window.__QUAL_LOADING__ = true;
+      var qs = document.createElement('script');
+      qs.src = 'assets/data/sunshine-qualification.js';
+      qs.onload = function () { _qualIdx = null; };
+      qs.onerror = function () { window.__QUAL_LOADING__ = false; };
+      document.head.appendChild(qs);
+    }
     var nat = $('#nat-map');
     var ctl = (nat && nat.parentElement) || nat;
     if (!ctl) return;
@@ -267,11 +441,21 @@
       var l = $('#fd-list'); if (l) l.remove(); else openList();
     };
     ctl.appendChild(listBtn);
+
+    // 资质县区快速定位按钮
+    var findBtn = document.createElement('button');
+    findBtn.id = 'fd-findbtn'; findBtn.className = 'fd-findbtn';
+    findBtn.title = '在阳光1422个资质县区中搜索并直接定位';
+    findBtn.innerHTML = '⌕ 资质县区定位';
+    findBtn.onclick = openFinder;
+    ctl.appendChild(findBtn);
+
     if (state.fields.length) setTimeout(openList, 600);
     setInterval(function () { if (state.fields.length) renderSaved(); }, 1200);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
-  window.__FIELD_DRAW__ = { state: state, finish: finishDraw, openList: openList, areaM2: areaM2 };
+  window.__FIELD_DRAW__ = { state: state, finish: finishDraw, openList: openList,
+    areaM2: areaM2, qualOf: qualOf, openFinder: openFinder, jumpToCounty: jumpToCounty };
 })();
