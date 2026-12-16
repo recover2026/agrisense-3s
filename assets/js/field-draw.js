@@ -364,7 +364,8 @@
       return '<tr data-i="' + i + '"><td>' + f.name + '</td><td>' + f.crop + '</td>' +
              '<td>' + fmtArea(f.area_m2) + '</td><td>' + f.region + '</td>' +
              '<td><span class="fd-qtag ' + qcls + '">' + (qc || '-') + '</span></td>' +
-             '<td><button class="fd-del" data-i="' + i + '">删</button></td></tr>';
+             '<td><button class="fd-analyze" data-i="' + i + '" title="分析该地块22-26年真实NDVI长势">📈长势</button>' +
+             '<button class="fd-del" data-i="' + i + '">删</button></td></tr>';
     }).join('');
     var el = document.createElement('div'); el.id = 'fd-list'; el.className = 'fd-list';
     el.innerHTML = '<div class="fd-list-h">已圈地块 <span>' + state.fields.length + '</span> ' +
@@ -376,8 +377,101 @@
     $$('.fd-del', el).forEach(function (b) {
       b.onclick = function () { state.fields.splice(+b.dataset.i, 1); save(); renderSaved(); el.remove(); openList(); };
     });
+    $$('.fd-analyze', el).forEach(function (b) {
+      b.onclick = function () { analyzeField(+b.dataset.i); };
+    });
   }
   function showField(i) { openList(); }
+
+  /* ===== 真实NDVI长势时序分析：浏览器直连NASA GIBS ===== */
+  async function analyzeField(i) {
+    var f = state.fields[i]; if (!f) return;
+    var T = window.__NDVI_TIMELINE__;
+    if (!T) { alert('长势分析模块未加载，请刷新页面'); return; }
+    var old = $('#fd-analysis'); if (old) old.remove();
+    var el = document.createElement('div'); el.id = 'fd-analysis'; el.className = 'fd-analysis';
+    el.innerHTML = '<div class="fd-an-h">📈 ' + f.name + ' · 真实NDVI长势时序' +
+      '<button id="fd-an-close">✕</button></div>' +
+      '<div class="fd-an-meta">作物：' + f.crop + ' · 面积：' + fmtArea(f.area_m2) +
+      ' · 区域：' + f.region + '</div>' +
+      '<div id="fd-an-prog" class="fd-an-prog">正在连接 NASA GIBS 拉取真实观测…<div class="fd-an-bar"><i id="fd-an-bar-i"></i></div></div>' +
+      '<div id="fd-an-chart" class="fd-an-chart"></div>' +
+      '<div id="fd-an-metrics" class="fd-an-metrics"></div>' +
+      '<div class="fd-an-note">数据来源：NASA GIBS MODIS_Terra_L3_NDVI_16Day（官方142级色标精确反解）。' +
+      '像元250m，反映地块所在区域植被绿度时序，用于长势/物候/年际对比，非逐株作物识别。</div>';
+    document.body.appendChild(el);
+    $('#fd-an-close').onclick = function () { el.remove(); };
+    var prog = $('#fd-an-prog');
+    try {
+      var series = await T.analyze(f.lls, function (d, t, label) {
+        prog.firstChild.textContent = '拉取真实观测 ' + d + '/' + t + ' · ' + label;
+        var bar = $('#fd-an-bar-i'); if (bar) bar.style.width = Math.round(d / t * 100) + '%';
+      });
+      prog.style.display = 'none';
+      drawNdviChart($('#fd-an-chart'), series);
+      var met = T.metrics(series);
+      showMetrics($('#fd-an-metrics'), met);
+    } catch (e) {
+      prog.textContent = '分析失败：' + e.message;
+    }
+  }
+  function drawNdviChart(host, series) {
+    var W = 620, H = 280, pad = 40;
+    var canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    canvas.style.width = '100%'; canvas.style.maxWidth = W + 'px';
+    host.appendChild(canvas);
+    var ctx = canvas.getContext('2d');
+    var colors = ['#7a8fa6','#5b9bd5','#52d679','#ffd166','#f87171'];
+    var years = series.map(function (s) { return s.year; });
+    // 找全局min/max
+    var lo = 0, hi = 1;
+    series.forEach(function (s) { s.points.forEach(function (p) {
+      if (typeof p.mean === 'number') { lo = Math.min(lo, p.mean); hi = Math.max(hi, p.mean); }
+    }); });
+    function X(i) { return pad + i * (W - 2 * pad) / (series[0].points.length - 1); }
+    function Y(v) { return H - pad - (v - lo) / (hi - lo || 1) * (H - 2 * pad); }
+    // 网格
+    ctx.strokeStyle = 'rgba(140,170,205,.18)'; ctx.lineWidth = 1;
+    for (var g = 0; g <= 4; g++) {
+      var yy = pad + g * (H - 2 * pad) / 4;
+      ctx.beginPath(); ctx.moveTo(pad, yy); ctx.lineTo(W - pad, yy); ctx.stroke();
+      ctx.fillStyle = '#8fa9c8'; ctx.font = '10px sans-serif';
+      ctx.fillText((hi - g * (hi - lo) / 4).toFixed(2), 4, yy + 3);
+    }
+    // 每年一条曲线
+    series.forEach(function (s, si) {
+      ctx.strokeStyle = colors[si % colors.length]; ctx.lineWidth = si === series.length - 1 ? 2.5 : 1.5;
+      ctx.beginPath(); var started = false;
+      s.points.forEach(function (p, pi) {
+        if (typeof p.mean !== 'number') { started = false; return; }
+        if (!started) { ctx.moveTo(X(pi), Y(p.mean)); started = true; }
+        else ctx.lineTo(X(pi), Y(p.mean));
+      });
+      ctx.stroke();
+    });
+    // X轴标签(期次)
+    ctx.fillStyle = '#8fa9c8'; ctx.font = '10px sans-serif';
+    series[0].points.forEach(function (p, i) {
+      if (i % 2 === 0) ctx.fillText(p.md, X(i) - 12, H - pad + 16);
+    });
+    // 图例
+    series.forEach(function (s, si) {
+      ctx.fillStyle = colors[si % colors.length]; ctx.fillRect(pad + si * 95, 8, 12, 3);
+      ctx.fillStyle = '#cfe0f5'; ctx.font = '11px sans-serif'; ctx.fillText(s.year, pad + si * 95 + 16, 12);
+    });
+  }
+  function showMetrics(host, met) {
+    var html = '<div class="fd-an-mt-title">年际生长指标（峰值/均值/振幅）</div>' +
+      '<table><thead><tr><th>年份</th><th>NDVI峰值</th><th>季均</th><th>振幅</th><th>有效观测</th></tr></thead><tbody>';
+    met.forEach(function (m) {
+      html += '<tr><td>' + m.year + '</td><td>' + (m.peak != null ? m.peak.toFixed(3) : '-') +
+        '</td><td>' + (m.mean != null ? m.mean.toFixed(3) : '-') +
+        '</td><td>' + (m.amp != null ? m.amp.toFixed(3) : '-') + '</td><td>' + m.valid + '/10</td></tr>';
+    });
+    html += '</tbody></table>';
+    host.innerHTML = html;
+  }
 
   function exportGeoJSON() {
     var fc = { type: 'FeatureCollection', features: state.fields.map(function (f) {

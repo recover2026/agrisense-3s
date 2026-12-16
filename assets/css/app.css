@@ -890,3 +890,23 @@ body{
 .fd-finder-row em{font-style:normal;font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(255,180,60,.18);color:#ffd166}
 .fd-finder-row em.q{background:rgba(90,180,255,.16);color:#9fd8ff}
 .fd-finder-empty{padding:22px;text-align:center;color:#7f9bbd;font-size:12px}
+/* ===== 真实NDVI长势分析面板 ===== */
+.fd-analyze{padding:3px 8px;margin-right:5px;border-radius:5px;border:1px solid #3da35d;
+  background:transparent;color:#7fe0a8;cursor:pointer;font-size:10px}
+.fd-analyze:hover{background:rgba(61,163,93,.18)}
+.fd-analysis{position:fixed;left:50%;top:5%;transform:translateX(-50%);z-index:9600;width:680px;
+  max-height:90vh;overflow:auto;background:#101c32;border:1px solid #3d5a86;border-radius:14px;
+  padding:16px 20px;box-shadow:0 20px 60px rgba(0,0,0,.6);color:#dce8f4}
+.fd-an-h{display:flex;align-items:center;font-size:16px;font-weight:700;color:#7fe0a8;margin-bottom:6px}
+.fd-an-h button{margin-left:auto;background:transparent;border:1px solid #35507a;color:#9fb6d4;border-radius:6px;cursor:pointer;padding:2px 9px}
+.fd-an-meta{font-size:12px;color:#9fb6d4;margin-bottom:10px}
+.fd-an-prog{font-size:12px;color:#ffd166;padding:10px;background:rgba(255,209,102,.08);border-radius:6px}
+.fd-an-chart{margin:10px 0;text-align:center}
+.fd-an-metrics{margin:10px 0}
+.fd-an-mt-title{font-size:12px;color:#8ec5ff;font-weight:600;margin-bottom:6px}
+.fd-an-metrics table{width:100%;border-collapse:collapse;font-size:11.5px}
+.fd-an-metrics th,.fd-an-metrics td{padding:5px 8px;border-bottom:1px solid #243a5c;text-align:center}
+.fd-an-metrics th{color:#8fa9c8}
+.fd-an-note{font-size:10.5px;color:#7f9bbd;line-height:1.5;margin-top:10px;padding-top:8px;border-top:1px solid #243a5c}
+.fd-an-bar{height:5px;background:rgba(255,255,255,.1);border-radius:3px;margin-top:8px;overflow:hidden}
+.fd-an-bar i{display:block;height:100%;width:0;background:#ffd166;transition:width .3s}
